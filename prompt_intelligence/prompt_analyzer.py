@@ -20,13 +20,42 @@ class PromptIntelligenceLayer:
         # Initialize Llama AI model manager
         self.ai_manager = LlamaAIModelManager()
 
-        # Prompt structure patterns
+        # Prompt structure patterns - enhanced for comprehensive evaluation
         self.structure_patterns = {
-            "role": r"(?:you are|act as|as a|role:|扮演|作为)",
+            "role": r"(?:you are|act as|as a|role:|you're a|you will be|you act as|扮演|作为)",
             "instruction": r"(?:please|can you|write|create|generate|explain|analyze|请|写|创建)",
-            "constraint": r"(?:must|should|avoid|include|exclude|limit|必须|应该|避免)",
-            "context": r"(?:given|based on|using|consider|background|根据|基于)",
-            "format": r"(?:format|output|return|json|markdown|list|格式|输出)"
+            "constraint": r"(?:must|should|avoid|include|exclude|limit|do not|don't|never|only|must not|必须|应该|避免)",
+            "context": r"(?:given|based on|using|consider|background|context:|with the|for the|according to|根据|基于)",
+            "format": r"(?:format|output|return|json|markdown|list|xml|html|csv|format:|output as|return as|格式|输出)",
+            "example": r"(?:for example|example:|for instance|such as|like|e\.g\.|i\.e\.)"
+        }
+        
+        # Enhanced role patterns for specific expertise detection
+        self.role_patterns = {
+            "technical_expert": r"(?:software engineer|developer|programmer|coder|data scientist|machine learning engineer|ai engineer)",
+            "domain_expert": r"(?:expert|specialist|professional|authority|master)",
+            "creative_role": r"(?:writer|designer|artist|creator|storyteller)",
+            "analytical_role": r"(?:analyst|researcher|scientist|investigator)",
+            "business_role": r"(?:business analyst|consultant|manager|executive)"
+        }
+        
+        # Enhanced constraint patterns
+        self.constraint_patterns = {
+            "length_constraint": r"(?:under|below|at most|max|maximum|limit|characters|words|sentences)",
+            "format_constraint": r"(?:in json|as json|in markdown|as markdown|in xml|as xml|format:)",
+            "style_constraint": r"(?:formal|informal|professional|casual|technical|simple|clear)",
+            "content_constraint": r"(?:include|exclude|avoid|must|should|without|only|never)",
+            "structure_constraint": r"(?:step by step|numbered list|bullet points|paragraph|sections)"
+        }
+        
+        # Enhanced format patterns
+        self.format_patterns = {
+            "json": r"(?:json|json format|\{.*\})",
+            "markdown": r"(?:markdown|md|#\*|```)",
+            "list": r"(?:list|bullet|numbered|1\.|2\.|-|\*)",
+            "paragraph": r"(?:paragraph|sentences|text)",
+            "code": r"(?:code|programming|python|javascript|function|class)",
+            "table": r"(?:table|csv|tabular)"
         }
         
         # Weakness indicators
@@ -45,6 +74,265 @@ class PromptIntelligenceLayer:
             "measurable": r"(?:count|number|percentage|quantity|计数|数量|百分比)",
             "actionable": r"(?:do|implement|execute|perform|执行|实施)"
         }
+    
+    def evaluate_prompt_comprehensive(self, prompt: str) -> Dict[str, Any]:
+        """Evaluate a prompt comprehensively based on role, constraints, format, context (0-10 scale)"""
+        evaluation = {
+            "overall_score": 0,
+            "component_scores": {},
+            "detected_elements": {},
+            "missing_elements": [],
+            "strengths": [],
+            "weaknesses": [],
+            "recommendations": []
+        }
+        
+        # 1. Role Assignment Evaluation (2.0 points)
+        role_score = self._evaluate_role_assignment(prompt) / 10.0
+        evaluation["component_scores"]["role_assignment"] = role_score
+        evaluation["detected_elements"]["role"] = self._detect_role_type(prompt)
+        
+        # 2. Constraint Evaluation (2.5 points)
+        constraint_score = self._evaluate_constraints(prompt) / 10.0
+        evaluation["component_scores"]["constraints"] = constraint_score
+        evaluation["detected_elements"]["constraints"] = self._detect_constraint_types(prompt)
+        
+        # 3. Format Evaluation (1.5 points)
+        format_score = self._evaluate_format_specification(prompt) / 10.0
+        evaluation["component_scores"]["format"] = format_score
+        evaluation["detected_elements"]["format"] = self._detect_format_type(prompt)
+        
+        # 4. Context Evaluation (2.0 points)
+        context_score = self._evaluate_context_provision(prompt) / 10.0
+        evaluation["component_scores"]["context"] = context_score
+        evaluation["detected_elements"]["context"] = self._detect_context_quality(prompt)
+        
+        # 5. Example Evaluation (1.0 points)
+        example_score = self._evaluate_examples(prompt) / 10.0
+        evaluation["component_scores"]["examples"] = example_score
+        
+        # 6. Clarity and Specificity (1.0 points)
+        clarity_score = self._evaluate_clarity(prompt) / 10.0
+        evaluation["component_scores"]["clarity"] = clarity_score
+        
+        # Calculate overall score (0-10 scale)
+        evaluation["overall_score"] = (
+            role_score * 0.20 +
+            constraint_score * 0.25 +
+            format_score * 0.15 +
+            context_score * 0.20 +
+            example_score * 0.10 +
+            clarity_score * 0.10
+        )
+        
+        # Generate strengths and weaknesses
+        evaluation["strengths"] = self._generate_strengths(evaluation)
+        evaluation["weaknesses"] = self._generate_weaknesses(evaluation)
+        evaluation["recommendations"] = self._generate_recommendations(evaluation)
+        
+        return evaluation
+    
+    def _evaluate_role_assignment(self, prompt: str) -> float:
+        """Evaluate role assignment (0-100)"""
+        score = 0
+        
+        # Check if role is present
+        role_present = re.search(self.structure_patterns["role"], prompt, re.IGNORECASE)
+        if role_present:
+            score += 30
+        
+        # Check for specific expertise
+        for role_type, pattern in self.role_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                score += 50
+                break
+        
+        # Check for role specificity (not just "expert" but specific domain)
+        specific_role = re.search(r"(?:software engineer|data scientist|machine learning|frontend|backend|fullstack)", prompt, re.IGNORECASE)
+        if specific_role:
+            score += 20
+        
+        return min(score, 100)
+    
+    def _detect_role_type(self, prompt: str) -> str:
+        """Detect the type of role assigned"""
+        for role_type, pattern in self.role_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                return role_type
+        return "none"
+    
+    def _evaluate_constraints(self, prompt: str) -> float:
+        """Evaluate constraints (0-100)"""
+        score = 0
+        
+        # Check for constraint keywords
+        constraint_matches = len(re.findall(self.structure_patterns["constraint"], prompt, re.IGNORECASE))
+        if constraint_matches > 0:
+            score += min(constraint_matches * 15, 40)
+        
+        # Check for specific constraint types
+        detected_types = self._detect_constraint_types(prompt)
+        score += len(detected_types) * 12
+        
+        return min(score, 100)
+    
+    def _detect_constraint_types(self, prompt: str) -> List[str]:
+        """Detect types of constraints present"""
+        detected = []
+        for constraint_type, pattern in self.constraint_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                detected.append(constraint_type)
+        return detected
+    
+    def _evaluate_format_specification(self, prompt: str) -> float:
+        """Evaluate format specification (0-100)"""
+        score = 0
+        
+        # Check for format keywords
+        format_present = re.search(self.structure_patterns["format"], prompt, re.IGNORECASE)
+        if format_present:
+            score += 40
+        
+        # Check for specific format type
+        format_type = self._detect_format_type(prompt)
+        if format_type != "none":
+            score += 40
+        
+        # Check for format specificity (not just "format" but "in JSON format")
+        specific_format = re.search(r"(?:in json|as json|in markdown|as markdown|in xml|as xml)", prompt, re.IGNORECASE)
+        if specific_format:
+            score += 20
+        
+        return min(score, 100)
+    
+    def _detect_format_type(self, prompt: str) -> str:
+        """Detect the format type specified"""
+        for format_type, pattern in self.format_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                return format_type
+        return "none"
+    
+    def _evaluate_context_provision(self, prompt: str) -> float:
+        """Evaluate context provision (0-100)"""
+        score = 0
+        
+        # Check for context keywords
+        context_present = re.search(self.structure_patterns["context"], prompt, re.IGNORECASE)
+        if context_present:
+            score += 30
+        
+        # Check context quality
+        context_quality = self._detect_context_quality(prompt)
+        if context_quality == "detailed":
+            score += 50
+        elif context_quality == "moderate":
+            score += 30
+        elif context_quality == "minimal":
+            score += 10
+        
+        return min(score, 100)
+    
+    def _detect_context_quality(self, prompt: str) -> str:
+        """Detect the quality of context provided"""
+        context_patterns = {
+            "detailed": r"(?:given the following|based on the following|consider the following|with the following)",
+            "moderate": r"(?:given|based on|using|consider|background|context)",
+            "minimal": r"(?:this|that|the)"
+        }
+        
+        for quality, pattern in context_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                return quality
+        return "none"
+    
+    def _evaluate_examples(self, prompt: str) -> float:
+        """Evaluate examples provided (0-100)"""
+        score = 0
+        
+        # Check for example keywords
+        example_present = re.search(self.structure_patterns["example"], prompt, re.IGNORECASE)
+        if example_present:
+            score += 50
+        
+        # Check for specific examples (not just "for example" but actual content)
+        specific_example = re.search(r"(?:for example:|example:|for instance:)\s+[^.]+\.", prompt, re.IGNORECASE)
+        if specific_example:
+            score += 50
+        
+        return min(score, 100)
+    
+    def _evaluate_clarity(self, prompt: str) -> float:
+        """Evaluate clarity and specificity (0-100)"""
+        score = 50  # Base score
+        
+        # Check for quality indicators
+        for quality, pattern in self.quality_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                score += 10
+        
+        # Check for weakness indicators
+        for weakness, pattern in self.weakness_patterns.items():
+            if re.search(pattern, prompt, re.IGNORECASE):
+                score -= 15
+        
+        return min(max(score, 0), 100)
+    
+    def _generate_strengths(self, evaluation: Dict) -> List[str]:
+        """Generate list of strengths based on evaluation (0-10 scale)"""
+        strengths = []
+        
+        if evaluation["component_scores"]["role_assignment"] >= 7.0:
+            strengths.append(f"Strong role assignment: {evaluation['detected_elements']['role']}")
+        if evaluation["component_scores"]["constraints"] >= 7.0:
+            strengths.append(f"Clear constraints: {', '.join(evaluation['detected_elements']['constraints'])}")
+        if evaluation["component_scores"]["format"] >= 7.0:
+            strengths.append(f"Specific format: {evaluation['detected_elements']['format']}")
+        if evaluation["component_scores"]["context"] >= 7.0:
+            strengths.append(f"Good context: {evaluation['detected_elements']['context']}")
+        if evaluation["component_scores"]["examples"] >= 7.0:
+            strengths.append("Helpful examples provided")
+        if evaluation["component_scores"]["clarity"] >= 7.0:
+            strengths.append("Clear and specific instructions")
+        
+        return strengths if strengths else ["Basic prompt structure"]
+    
+    def _generate_weaknesses(self, evaluation: Dict) -> List[str]:
+        """Generate list of weaknesses based on evaluation (0-10 scale)"""
+        weaknesses = []
+        
+        if evaluation["component_scores"]["role_assignment"] < 5.0:
+            weaknesses.append("Missing or vague role assignment")
+        if evaluation["component_scores"]["constraints"] < 5.0:
+            weaknesses.append("Insufficient constraints")
+        if evaluation["component_scores"]["format"] < 5.0:
+            weaknesses.append("Missing format specification")
+        if evaluation["component_scores"]["context"] < 5.0:
+            weaknesses.append("Lack of context")
+        if evaluation["component_scores"]["examples"] < 5.0:
+            weaknesses.append("No examples provided")
+        if evaluation["component_scores"]["clarity"] < 5.0:
+            weaknesses.append("Vague or ambiguous instructions")
+        
+        return weaknesses if weaknesses else ["None detected"]
+    
+    def _generate_recommendations(self, evaluation: Dict) -> List[str]:
+        """Generate improvement recommendations based on evaluation (0-10 scale)"""
+        recommendations = []
+        
+        if evaluation["component_scores"]["role_assignment"] < 7.0:
+            recommendations.append("Add a specific role assignment (e.g., 'You are an expert software engineer')")
+        if evaluation["component_scores"]["constraints"] < 7.0:
+            recommendations.append("Add clear constraints (e.g., 'Must be under 200 words', 'Must include specific examples')")
+        if evaluation["component_scores"]["format"] < 7.0:
+            recommendations.append("Specify output format (e.g., 'Return in JSON format', 'Format as markdown list')")
+        if evaluation["component_scores"]["context"] < 7.0:
+            recommendations.append("Provide context (e.g., 'Given the following code...', 'Based on the user requirements...')")
+        if evaluation["component_scores"]["examples"] < 7.0:
+            recommendations.append("Add examples to clarify expectations (e.g., 'For example: input X should produce output Y')")
+        if evaluation["component_scores"]["clarity"] < 7.0:
+            recommendations.append("Make instructions more specific and avoid vague language")
+        
+        return recommendations if recommendations else ["Prompt is well-structured"]
     
     def analyze_prompt_structure(self, prompt: str) -> Dict[str, Any]:
         """Analyze the structure of a prompt"""

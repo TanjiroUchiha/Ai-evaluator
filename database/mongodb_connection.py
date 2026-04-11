@@ -55,7 +55,7 @@ class MongoDBConnection:
     
     async def _create_indexes(self):
         """Create necessary indexes for collections"""
-        if not self.database:
+        if self.database is None:
             return
         
         try:
@@ -111,7 +111,7 @@ class MongoDBConnection:
     # Collection access methods
     def get_collection(self, collection_name: str):
         """Get a MongoDB collection"""
-        if not self.database:
+        if self.database is None:
             raise RuntimeError("Database not connected")
         return self.database[collection_name]
     
@@ -370,7 +370,7 @@ class MongoDBConnection:
     # Statistics operations
     async def get_system_statistics(self) -> Dict[str, Any]:
         """Get system-wide statistics"""
-        if not self.database:
+        if self.database is None:
             return {}
         
         stats = {}
@@ -408,7 +408,7 @@ class MongoDBConnection:
     # Health check
     async def health_check(self) -> Dict[str, Any]:
         """Check database health"""
-        if not self.is_connected or not self.database:
+        if not self.is_connected or self.database is None:
             return {
                 "status": "unhealthy",
                 "error": "Database not connected"

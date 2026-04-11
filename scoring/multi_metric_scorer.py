@@ -1,5 +1,6 @@
 from typing import Dict, List, Any, Optional, Tuple
 import numpy as np
+from dataclasses import dataclass
 from models.ai_models_llama import LlamaAIModelManager
 import re
 import logging
@@ -27,6 +28,148 @@ class MultiMetricScorer:
             "hallucination_risk": 0.15,
             "instruction_adherence": 0.20
         }
+    
+    def parse_scores_from_response(self, response: str) -> Dict[str, float]:
+        """Parse metric scores from LLM response using content analysis"""
+        metrics = {
+            "analytical_thinking": 0.0,
+            "creativity": 0.0,
+            "efficiency": 0.0,
+            "code_quality": 0.0,
+            "correctness": 0.0,
+            "overall_score": 0.0
+        }
+        
+        try:
+            # First try strict format parsing
+            score_patterns = {
+                "analytical_thinking": r"Analytical Thinking:\s*(\d+(?:\.\d+)?)(?:/10)?",
+                "creativity": r"Creativity:\s*(\d+(?:\.\d+)?)(?:/10)?",
+                "efficiency": r"Efficiency:\s*(\d+(?:\.\d+)?)(?:/10)?",
+                "code_quality": r"Code Quality:\s*(\d+(?:\.\d+)?)(?:/10)?",
+                "correctness": r"Correctness:\s*(\d+(?:\.\d+)?)(?:/10)?",
+                "overall_score": r"Overall Score:\s*(\d+(?:\.\d+)?)(?:/10)?"
+            }
+            
+            for metric_name, pattern in score_patterns.items():
+                match = re.search(pattern, response, re.IGNORECASE)
+                if match:
+                    score = float(match.group(1))
+                    metrics[metric_name] = min(score, 10.0)
+            
+            # If strict parsing failed, use content-based analysis
+            if all(score == 0.0 for score in metrics.values()):
+                metrics = self._analyze_response_content(response)
+            
+            return metrics
+            
+        except Exception as e:
+            logger.error(f"Error parsing scores: {e}")
+            return metrics
+    
+    def _analyze_response_content(self, response: str) -> Dict[str, float]:
+        """Analyze response content to generate functional scores with expanded keyword detection and decimal precision"""
+        metrics = {
+            "analytical_thinking": 5.0,
+            "creativity": 5.0,
+            "efficiency": 5.0,
+            "code_quality": 5.0,
+            "correctness": 5.0,
+            "overall_score": 5.0
+        }
+        
+        response_lower = response.lower()
+        response_length = len(response)
+        
+        # Analytical Thinking: Expanded keywords with weighted scoring
+        analytical_keywords = {
+            "approach": 0.5, "solution": 0.6, "algorithm": 0.8, "logic": 0.7, 
+            "analysis": 0.6, "problem": 0.4, "logical": 0.7, "reasoning": 0.6,
+            "systematic": 0.8, "methodical": 0.7, "structured": 0.6,
+            "well-thought": 0.9, "thoughtful": 0.7, "analytical": 0.8,
+            "smart": 0.6, "intelligent": 0.8, "clever": 0.7, "brilliant": 0.9,
+            "excellent approach": 1.0, "good approach": 0.7, "best approach": 1.0
+        }
+        analytical_score = sum(weight for keyword, weight in analytical_keywords.items() if keyword in response_lower)
+        metrics["analytical_thinking"] = round(min(5.0 + (analytical_score * 0.8), 10.0), 2)
+        
+        # Creativity: Expanded keywords with weighted scoring
+        creative_keywords = {
+            "innovative": 0.9, "creative": 0.7, "unique": 0.6, "novel": 0.8, "original": 0.7,
+            "inventive": 0.8, "imaginative": 0.7, "fresh": 0.5, "new": 0.4, "different": 0.3,
+            "outside the box": 1.0, "creative thinking": 0.8, "unique approach": 0.9,
+            "original idea": 0.8, "innovative solution": 1.0, "best code": 0.9, "excellent code": 1.0
+        }
+        creative_score = sum(weight for keyword, weight in creative_keywords.items() if keyword in response_lower)
+        metrics["creativity"] = round(min(5.0 + (creative_score * 1.0), 10.0), 2)
+        
+        # Efficiency: Expanded keywords with weighted scoring
+        efficiency_keywords = {
+            "efficient": 0.8, "optimize": 0.7, "performance": 0.6, "complexity": 0.5,
+            "fast": 0.6, "slow": -0.3, "optimized": 0.9, "optimal": 0.9,
+            "speed": 0.5, "quick": 0.6, "responsive": 0.7,
+            "time complexity": 0.8, "space complexity": 0.8, "scalable": 0.9,
+            "efficient code": 1.0, "well-optimized": 0.9, "best performance": 1.0, "high performance": 0.9
+        }
+        efficiency_score = sum(weight for keyword, weight in efficiency_keywords.items() if keyword in response_lower)
+        metrics["efficiency"] = round(min(5.0 + (efficiency_score * 0.9), 10.0), 2)
+        
+        # Code Quality: Expanded keywords with weighted scoring
+        quality_keywords = {
+            "readable": 0.7, "clean": 0.8, "structured": 0.6, "maintainable": 0.8,
+            "good practice": 0.7, "well-written": 0.8, "clear": 0.7, "organized": 0.6,
+            "professional": 0.7, "standard": 0.5, "best practice": 0.9,
+            "easy code": 0.6, "simple code": 0.7, "clean code": 0.9,
+            "well-structured": 0.8, "maintainable code": 0.9, "quality code": 0.8
+        }
+        quality_score = sum(weight for keyword, weight in quality_keywords.items() if keyword in response_lower)
+        metrics["code_quality"] = round(min(5.0 + (quality_score * 0.8), 10.0), 2)
+        
+        # Correctness: Expanded keywords with weighted scoring
+        correctness_keywords = {
+            "correct": 0.7, "accurate": 0.8, "working": 0.6, "solves": 0.7, "proper": 0.6,
+            "right": 0.5, "precise": 0.8, "exact": 0.7, "perfect": 1.0,
+            "bug-free": 1.0, "error-free": 1.0, "works correctly": 0.9,
+            "properly implemented": 0.8, "correct implementation": 0.9, "accurate solution": 0.9
+        }
+        correctness_score = sum(weight for keyword, weight in correctness_keywords.items() if keyword in response_lower)
+        metrics["correctness"] = round(min(5.0 + (correctness_score * 1.0), 10.0), 2)
+        
+        # Sentiment analysis for overall evaluation with weighted words
+        positive_words = {
+            "best": 0.8, "excellent": 1.0, "great": 0.7, "good": 0.5, "perfect": 1.0,
+            "outstanding": 0.9, "superb": 0.9, "amazing": 0.9, "wonderful": 0.8,
+            "fantastic": 0.9, "impressive": 0.8, "solid": 0.6, "strong": 0.7,
+            "robust": 0.8, "reliable": 0.7, "effective": 0.7
+        }
+        negative_words = {
+            "poor": -0.7, "bad": -0.5, "worst": -0.8, "terrible": -0.9, "awful": -0.8,
+            "horrible": -0.9, "inefficient": -0.7, "slow": -0.4, "buggy": -0.8,
+            "wrong": -0.6, "incorrect": -0.7, "messy": -0.5, "confusing": -0.6,
+            "unclear": -0.5, "problematic": -0.7, "issue": -0.4
+        }
+        
+        positive_score = sum(weight for word, weight in positive_words.items() if word in response_lower)
+        negative_score = sum(weight for word, weight in negative_words.items() if word in response_lower)
+        
+        # Adjust overall score based on sentiment with higher precision
+        sentiment_adjustment = (positive_score + negative_score) * 0.7
+        sentiment_based_overall = round(max(0.0, min(10.0, 5.0 + sentiment_adjustment)), 2)
+        
+        # Calculate weighted average of individual metrics
+        calculated_overall = round(
+            (metrics["analytical_thinking"] * 0.2 +
+             metrics["creativity"] * 0.2 +
+             metrics["efficiency"] * 0.2 +
+             metrics["code_quality"] * 0.2 +
+             metrics["correctness"] * 0.2),
+            2
+        )
+        
+        # Blend the two approaches with weighted average
+        metrics["overall_score"] = round((calculated_overall * 0.7) + (sentiment_based_overall * 0.3), 2)
+        
+        return metrics
         
         # Scoring thresholds
         self.thresholds = {

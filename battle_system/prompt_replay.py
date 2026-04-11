@@ -130,9 +130,7 @@ class PromptReplaySystem:
             "response_differences": response_diffs,
             "prompt_response_correlations": correlations,
             "performance_explanation": explanation,
-            "learning_insights": self._generate_learning_insights(
-                prompt1, prompt2, response1, response2, correlations
-            ),
+            "learning_insights": self._generate_learning_insights(prompt1, prompt2, response1, response2, correlations),
             "timestamp": datetime.now().isoformat()
         }
     
@@ -292,13 +290,13 @@ class PromptReplaySystem:
             insights.append("Prompts are significantly different - major restructuring occurred")
         
         # Count high impact changes
-        high_impact = sum(1 for diff in differences if diff.impact == "high")
+        high_impact = sum(1 for diff in differences if (diff.impact if hasattr(diff, 'impact') else diff.get('impact')) == "high")
         if high_impact > 0:
             insights.append(f"{high_impact} high-impact changes detected")
         
         # Analyze change types
-        additions = sum(1 for diff in differences if diff.type == "addition")
-        deletions = sum(1 for diff in differences if diff.type == "deletion")
+        additions = sum(1 for diff in differences if (diff.type if hasattr(diff, 'type') else diff.get('type')) == "addition")
+        deletions = sum(1 for diff in differences if (diff.type if hasattr(diff, 'type') else diff.get('type')) == "deletion")
         
         if additions > deletions:
             insights.append("More additions than deletions - prompt was enhanced")
@@ -515,8 +513,48 @@ class PromptReplaySystem:
                     "type": "sentence"
                 })
         
-        return segments
-    
+        return list(set(patterns))
+
+    def analyze_battle(self, battle_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Analyze completed battle for insights and learning"""
+        try:
+            prompt1 = battle_data.get("prompt1", "")
+            prompt2 = battle_data.get("prompt2", "")
+            winner = battle_data.get("winner", "")
+            
+            # Analyze prompt differences
+            differences_analysis = self.analyze_prompt_differences(prompt1, prompt2)
+            
+            # Generate insights - handle both dict and object differences
+            differences = differences_analysis["differences"]
+            similarity_score = differences_analysis["similarity_score"]
+            
+            # Convert dict differences to format expected by _generate_similarity_insights
+            if differences and isinstance(differences[0], dict):
+                # Differences are already in dict format
+                insights = self._generate_similarity_insights(differences, similarity_score)
+            else:
+                # Differences are PromptDifference objects, convert to dicts
+                diff_dicts = [self._difference_to_dict(diff) for diff in differences]
+                insights = self._generate_similarity_insights(diff_dicts, similarity_score)
+            
+            return {
+                "battle_id": battle_data.get("battle_id", ""),
+                "prompt1": prompt1,
+                "prompt2": prompt2,
+                "winner": winner,
+                "differences": differences_analysis,
+                "insights": insights,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+        except Exception as e:
+            logger.error(f"Error analyzing battle: {e}")
+            return {
+                "error": str(e),
+                "timestamp": datetime.now().isoformat()
+            }
+
     def _generate_metrics_chart(self, battle_data: Dict[str, Any]) -> Dict[str, Any]:
         """Generate metrics chart data"""
         effectiveness1 = battle_data.get("effectiveness_metrics", {}).get("prompt1", {})

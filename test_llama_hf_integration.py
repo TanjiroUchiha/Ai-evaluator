@@ -69,40 +69,77 @@ async def test_config():
         print(f"Config error: {e}")
         return False
 
-async def test_llama_api_provider():
-    """Test Llama API provider"""
-    print("\nLlama API Provider Test")
-    print("=" * 30)
+async def test_local_ai():
+    """
+Test Local AI Models (DeepSeek/OpenCLAW) integration
+"""
+
+    import asyncio
+    import sys
+    import os
+    from pathlib import Path
+
+    # Add project root to path
+    project_root = Path(__file__).parent
+    sys.path.insert(0, str(project_root))
+
+    from models.llama_api_provider import UnifiedLocalAIProvider
+
+    print("Testing Local AI Models (DeepSeek/OpenCLAW)...")
+    print("=" * 50)
     
-    try:
-        from models.llama_api_provider import UnifiedLlamaProvider
-        
-        provider = UnifiedLlamaProvider()
-        
-        if not provider.is_available():
-            print("Llama API Provider: NOT AVAILABLE")
-            return False
-        
-        print("Llama API Provider: AVAILABLE")
-        
-        # Test connection
-        test_result = await provider.test_connection()
-        
-        print(f"Connection Test: {'SUCCESS' if test_result['success'] else 'FAILED'}")
-        
-        for api_name, result in test_result['providers'].items():
-            status = "SUCCESS" if result["success"] else "FAILED"
-            print(f"  {api_name}: {status}")
-            if result["success"]:
-                print(f"    Response: {result.get('test_response', 'N/A')}")
-            else:
-                print(f"    Error: {result.get('error', 'Unknown error')}")
-        
-        return test_result['success']
-        
-    except Exception as e:
-        print(f"Llama API Provider error: {e}")
+    provider = UnifiedLocalAIProvider()
+    
+    # Test availability
+    print(f"Local AI Available: {provider.is_available()}")
+    
+    if not provider.is_available():
+        print("\nERROR: Local AI not available!")
+        print("Make sure Ollama is running with models:")
+        print("  - deepseek-coder:latest")
+        print("  - qwen2.5:1.5b")
+        print("  - llama3:latest")
         return False
+    
+    print("\nTesting connection...")
+    test_result = await provider.test_connection()
+    
+    print(f"\nConnection Test: {'SUCCESS' if test_result['success'] else 'FAILED'}")
+    print(f"Message: {test_result.get('message', 'N/A')}")
+    
+    if test_result['success']:
+        print(f"Test Response: {test_result.get('test_response', 'N/A')}")
+        
+        print("\nTesting parallel generation...")
+        test_prompt = "Write a simple Python function that calculates factorial"
+        
+        response = await provider.generate_response(test_prompt, max_tokens=200)
+        
+        if response and not response.startswith("Error"):
+            print(f"\nParallel Generation Test: SUCCESS")
+            print(f"Response: {response[:200]}...")
+            
+            print("\nTesting specific model...")
+            response_specific = await provider.generate_response(
+                test_prompt, 
+                model="deepseek-coder:latest", 
+                max_tokens=200
+            )
+            
+            if response_specific and not response_specific.startswith("Error"):
+                print(f"\nSpecific Model Test: SUCCESS")
+                print(f"Response: {response_specific[:200]}...")
+                return True
+            else:
+                print(f"\nSpecific Model Test: FAILED")
+                print(f"Error: {response_specific}")
+                return False
+        else:
+            print(f"\nParallel Generation Test: FAILED")
+            print(f"Error: {response}")
+            return False
+    
+    return False
 
 async def test_llama_manager():
     """Test Llama Model Manager"""

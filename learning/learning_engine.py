@@ -27,6 +27,7 @@ class LearningPath(Enum):
 class UserProfile:
     id: str
     username: str
+    email: str = ""
     skill_levels: Dict[str, SkillLevel] = field(default_factory=dict)
     experience_points: int = 0
     completed_challenges: List[str] = field(default_factory=list)
@@ -77,6 +78,46 @@ class LearningEngine:
         # Initialize content
         self._initialize_tutorials()
         self._initialize_achievements()
+    
+    def get_learning_paths(self) -> List[Dict[str, Any]]:
+        """Get all available learning paths"""
+        return [
+            {
+                "name": "Prompt Foundations",
+                "id": LearningPath.PROMPT_FOUNDATIONS.value,
+                "difficulty": "beginner",
+                "description": "Learn the basics of prompt engineering",
+                "tutorials_count": len([t for t in self.tutorials.values() if t.learning_path == LearningPath.PROMPT_FOUNDATIONS])
+            },
+            {
+                "name": "Code Generation",
+                "id": LearningPath.CODE_GENERATION.value,
+                "difficulty": "intermediate",
+                "description": "Master code generation with AI",
+                "tutorials_count": len([t for t in self.tutorials.values() if t.learning_path == LearningPath.CODE_GENERATION])
+            },
+            {
+                "name": "Analysis Tasks",
+                "id": LearningPath.ANALYSIS_TASKS.value,
+                "difficulty": "intermediate",
+                "description": "Learn to analyze and evaluate code",
+                "tutorials_count": len([t for t in self.tutorials.values() if t.learning_path == LearningPath.ANALYSIS_TASKS])
+            },
+            {
+                "name": "Creative Writing",
+                "id": LearningPath.CREATIVE_WRITING.value,
+                "difficulty": "advanced",
+                "description": "Creative writing with AI assistance",
+                "tutorials_count": len([t for t in self.tutorials.values() if t.learning_path == LearningPath.CREATIVE_WRITING])
+            },
+            {
+                "name": "Professional Applications",
+                "id": LearningPath.PROFESSIONAL_APPLICATIONS.value,
+                "difficulty": "advanced",
+                "description": "Professional AI applications",
+                "tutorials_count": len([t for t in self.tutorials.values() if t.learning_path == LearningPath.PROFESSIONAL_APPLICATIONS])
+            }
+        ]
     
     async def get_user_profile(self, user_id: str) -> UserProfile:
         """Get or create user profile"""

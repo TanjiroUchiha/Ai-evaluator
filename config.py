@@ -12,6 +12,7 @@ class Config:
     # Llama Configuration
     LOCAL_MODEL_PROVIDER = os.getenv("LOCAL_MODEL_PROVIDER", "huggingface")  # "llama_api", "huggingface", "ollama", "transformers"
     LLAMA_MODEL = os.getenv("LLAMA_MODEL", "codellama/CodeLlama-7b-Instruct-hf")  # Llama models only
+    LLAMA_MODEL_PATH = os.getenv("LLAMA_MODEL_PATH")  # Local path to llama model
     OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
     
     # Database configuration for MongoDB
@@ -76,7 +77,42 @@ class Config:
         },
         # Ollama models
         "llama_ollama": {
-            "name": "codellama",
+            "name": "qwen2.5:1.5b",
+            "provider": "ollama",
+            "max_tokens": 2048,
+            "temperature": 0.1,
+            "url": OLLAMA_URL
+        },
+        "llama3_ollama": {
+            "name": "llama3:latest",
+            "provider": "ollama",
+            "max_tokens": 2048,
+            "temperature": 0.1,
+            "url": OLLAMA_URL
+        },
+        "codellama_7b_ollama": {
+            "name": "codellama:7b",
+            "provider": "ollama",
+            "max_tokens": 2048,
+            "temperature": 0.1,
+            "url": OLLAMA_URL
+        },
+        "codellama_13b_ollama": {
+            "name": "codellama:13b",
+            "provider": "ollama",
+            "max_tokens": 2048,
+            "temperature": 0.1,
+            "url": OLLAMA_URL
+        },
+        "llama2_7b_ollama": {
+            "name": "llama2:7b",
+            "provider": "ollama",
+            "max_tokens": 2048,
+            "temperature": 0.1,
+            "url": OLLAMA_URL
+        },
+        "deepseek_ollama": {
+            "name": "deepseek-coder:latest",
             "provider": "ollama",
             "max_tokens": 2048,
             "temperature": 0.1,
@@ -118,7 +154,7 @@ class Config:
     
     # Contest Mode Settings
     CONTEST_SETTINGS = {
-        "evaluation_timeout": 30,  # seconds
+        "evaluation_timeout": 45,  # seconds (40-50 second requirement)
         "max_concurrent_evaluations": 5,
         "leaderboard_update_interval": 60  # seconds
     }

@@ -67,13 +67,16 @@ class OllamaLlamaProvider(LlamaProvider):
             self.is_available_cache = False
             return False
     
-    def generate_response(self, prompt: str, max_tokens: int = 1000, temperature: float = 0.1) -> str:
+    def generate_response(self, prompt: str, max_tokens: int = 1000, temperature: float = 0.1, model_name: str = None) -> str:
         if not self.is_available():
             return "Error: Ollama not available"
         
+        # Use provided model name or fall back to initialized model name
+        actual_model = model_name or self.model_name
+        
         try:
             payload = {
-                "model": self.model_name,
+                "model": actual_model,
                 "prompt": prompt,
                 "stream": False,
                 "options": {
@@ -85,7 +88,7 @@ class OllamaLlamaProvider(LlamaProvider):
             response = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json=payload,
-                timeout=30
+                timeout=50
             )
             
             if response.status_code == 200:
@@ -265,7 +268,61 @@ class LlamaModelManager:
         self._initialize_providers()
     
     def _initialize_providers(self):
-        """Initialize all available providers"""
+        """Initialize only the provider specified in configuration"""
+        
+        provider = Config.LOCAL_MODEL_PROVIDER.lower()
+        
+        if provider == "ollama":
+            # Initialize Ollama provider only
+            ollama_provider = OllamaLlamaProvider()
+            if ollama_provider.is_available():
+                self.providers["ollama"] = ollama_provider
+                self.default_provider = "ollama"
+                logger.info("Ollama provider initialized")
+            else:
+                logger.warning("Ollama provider not available")
+        
+        elif provider == "llama_api":
+            # Initialize Llama API provider only
+            try:
+                from models.llama_api_provider import UnifiedLlamaProvider
+                llama_api_provider = UnifiedLlamaProvider()
+                if llama_api_provider.is_available():
+                    self.providers["llama_api"] = llama_api_provider
+                    self.default_provider = "llama_api"
+                    logger.info("Llama API provider initialized")
+                else:
+                    logger.warning("Llama API provider not available")
+            except ImportError:
+                logger.warning("Llama API provider not available")
+        
+        elif provider == "huggingface":
+            # Initialize HuggingFace provider only
+            hf_provider = HuggingFaceLlamaProvider()
+            if hf_provider.is_available():
+                self.providers["huggingface"] = hf_provider
+                self.default_provider = "huggingface"
+                logger.info("HuggingFace provider initialized")
+            else:
+                logger.warning("HuggingFace provider not available")
+        
+        elif provider == "transformers" or provider == "local":
+            # Initialize Local provider only
+            local_provider = LocalLlamaProvider()
+            if local_provider.is_available():
+                self.providers["local"] = local_provider
+                self.default_provider = "local"
+                logger.info("Local provider initialized")
+            else:
+                logger.warning("Local provider not available")
+        
+        else:
+            # Fallback: try all providers in order
+            logger.warning(f"Unknown provider {provider}, trying all providers")
+            self._initialize_all_providers()
+    
+    def _initialize_all_providers(self):
+        """Initialize all available providers (fallback method)"""
         
         # Initialize Ollama provider
         ollama_provider = OllamaLlamaProvider()
@@ -323,7 +380,8 @@ class LlamaModelManager:
         return provider.generate_response(
             prompt=prompt,
             max_tokens=model_config.get("max_tokens", 1000),
-            temperature=model_config.get("temperature", 0.1)
+            temperature=model_config.get("temperature", 0.1),
+            model_name=model_config.get("name")
         )
     
     def _get_provider_from_config(self, config: Dict[str, Any]) -> str:
@@ -393,13 +451,34 @@ Please provide a detailed evaluation covering:
 
 Provide a score from 1-10 for each category and an overall score.
 Also provide specific feedback and suggestions for improvement.
+
+IMPORTANT: Format your response exactly like this:
+Analytical Thinking: [score]/10
+Creativity: [score]/10
+Efficiency: [score]/10
+Code Quality: [score]/10
+Correctness: [score]/10
+Overall Score: [score]/10
 """
     
     response = llama_manager.generate_response(evaluation_prompt, Config.MODELS[model_key])
     
+    # Parse response to extract metric scores
+    from scoring.multi_metric_scorer import MultiMetricScorer
+    scorer = MultiMetricScorer()
+    
+    # Try to parse scores from response
+    metrics = scorer.parse_scores_from_response(response)
+    
     return {
         "model": model_key,
         "response": response,
+        "analytical_thinking": metrics.get("analytical_thinking"),
+        "creativity": metrics.get("creativity"),
+        "efficiency": metrics.get("efficiency"),
+        "code_quality": metrics.get("code_quality"),
+        "correctness": metrics.get("correctness"),
+        "overall_score": metrics.get("overall_score"),
         "timestamp": datetime.now().isoformat()
     }
 

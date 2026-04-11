@@ -3,49 +3,83 @@ import json
 from dataclasses import dataclass
 from enum import Enum
 import random
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+import sys
+import os
+
+# Add parent directory to path for imports
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+try:
+    from models.collaborative_models import CollaborativeModelExecutor
+except ImportError:
+    CollaborativeModelExecutor = None
 
 class ChallengeType(Enum):
-    CODE_DEBUG = "code_debug"
-    LEGAL_SUMMARY = "legal_summary"
-    SQL_OPTIMIZATION = "sql_optimization"
-    MARKETING_COPY = "marketing_copy"
-    DATA_ANALYSIS = "data_analysis"
-    TECHNICAL_WRITING = "technical_writing"
-    BUSINESS_STRATEGY = "business_strategy"
-    RESEARCH_ANALYSIS = "research_analysis"
+    PROMPT_OPTIMIZATION = "prompt_optimization"
+    ROLE_ENGINEERING = "role_engineering"
+    FEW_SHOT_LEARNING = "few_shot_learning"
+    CHAIN_OF_THOUGHT = "chain_of_thought"
+    CONTEXT_MANAGEMENT = "context_management"
+    OUTPUT_FORMATTING = "output_formatting"
+    SAFETY_ALIGNMENT = "safety_alignment"
+    MULTI_TURN_CONVERSATION = "multi_turn_conversation"
+    TOOL_INTEGRATION = "tool_integration"
+    ADVANCED_REASONING = "advanced_reasoning"
+
+class Domain(Enum):
+    CODING = "coding"
+    BUSINESS = "business"
+    FINANCE = "finance"
+    MARKETING = "marketing"
+    HEALTHCARE = "healthcare"
+    EDUCATION = "education"
+    LEGAL = "legal"
+    SCIENCE = "science"
+    ENGINEERING = "engineering"
+    DATA_SCIENCE = "data_science"
 
 @dataclass
 class Challenge:
-    """Real-world challenge structure"""
+    """LeetCode-style prompt engineering challenge structure"""
     id: str
     type: ChallengeType
+    domain: Domain
     title: str
     description: str
-    scenario: str
-    requirements: List[str]
+    difficulty: str  # Easy, Medium, Hard
+    tags: List[str]
+    examples: List[Dict[str, str]]
     constraints: List[str]
+    requirements: List[str]
     evaluation_criteria: Dict[str, float]
-    difficulty: str
     estimated_time: int
-    example_solution: str
-    test_cases: List[Dict[str, Any]]
+    acceptance_rate: float
+    starter_prompt: str
+    expected_output_format: str
 
 class RealWorldChallenges:
     def __init__(self):
         self.challenges = self._initialize_challenges()
         self.difficulty_multipliers = {
-            "beginner": 1.0,
-            "intermediate": 1.5,
-            "advanced": 2.0,
-            "expert": 2.5
+            "Easy": 1.0,
+            "Medium": 1.5,
+            "Hard": 2.0
         }
     
-    def get_challenge_by_type(self, challenge_type: str, difficulty: str = "intermediate") -> List[Challenge]:
+    def get_challenges(self, difficulty: str = None) -> List[Challenge]:
+        """Get all challenges, optionally filtered by difficulty"""
+        if difficulty:
+            return self._filter_by_difficulty(self.challenges, difficulty)
+        return self.challenges
+    
+    def get_challenge_by_type(self, challenge_type: str, difficulty: str = "Medium") -> List[Challenge]:
         """Get challenges of a specific type"""
         challenges = [c for c in self.challenges if c.type.value == challenge_type]
         return self._filter_by_difficulty(challenges, difficulty)
     
-    def get_random_challenge(self, difficulty: str = "intermediate") -> Challenge:
+    def get_random_challenge(self, difficulty: str = "Medium") -> Challenge:
         """Get a random challenge"""
         filtered = self._filter_by_difficulty(self.challenges, difficulty)
         return random.choice(filtered) if filtered else random.choice(self.challenges)
@@ -57,24 +91,26 @@ class RealWorldChallenges:
                 return challenge
         return None
     
-    def generate_custom_challenge(self, scenario: str, requirements: List[str], 
-                              difficulty: str = "intermediate") -> Challenge:
+    def generate_custom_challenge(self, title: str, description: str, requirements: List[str], 
+                              difficulty: str = "Medium", tags: List[str] = None) -> Challenge:
         """Generate a custom challenge based on user input"""
         challenge_id = f"custom_{len(self.challenges) + 1}"
         
         return Challenge(
             id=challenge_id,
-            type=ChallengeType.CUSTOM,
-            title=f"Custom Challenge: {scenario[:50]}...",
-            description=scenario,
-            scenario=scenario,
-            requirements=requirements,
-            constraints=[],
-            evaluation_criteria=self._get_default_criteria(),
+            type=ChallengeType.PROMPT_OPTIMIZATION,  # Default type
+            title=title,
+            description=description,
             difficulty=difficulty,
+            tags=tags or ["custom"],
+            examples=[],
+            constraints=[],
+            requirements=requirements,
+            evaluation_criteria=self._get_default_criteria(),
             estimated_time=self._estimate_time(requirements),
-            example_solution="",
-            test_cases=[]
+            acceptance_rate=0.5,
+            starter_prompt="",
+            expected_output_format="Optimized prompt"
         )
     
     def evaluate_submission(self, challenge: Challenge, prompt: str, response: str) -> Dict[str, Any]:
@@ -121,277 +157,310 @@ class RealWorldChallenges:
         return evaluation
     
     def _initialize_challenges(self) -> List[Challenge]:
-        """Initialize all real-world challenges"""
+        """Generate AI-powered prompt engineering challenges using LLM models for multiple domains"""
         challenges = []
         
-        # Code Debugging Challenges
-        challenges.extend([
-            Challenge(
-                id="debug_1",
-                type=ChallengeType.CODE_DEBUG,
-                title="Debug Python Function",
-                description="Debug a function that's supposed to find duplicates in a list",
-                scenario="You are a senior Python developer helping a junior developer debug their code.",
-                requirements=[
-                    "Identify the bug in the provided function",
-                    "Explain why the current implementation fails",
-                    "Provide a corrected version",
-                    "Include test cases to verify the fix"
-                ],
-                constraints=[
-                    "Must maintain the original function signature",
-                    "Should handle edge cases appropriately"
-                ],
-                evaluation_criteria={
-                    "accuracy": 0.4,
-                    "clarity": 0.3,
-                    "completeness": 0.3
-                },
-                difficulty="intermediate",
-                estimated_time=15,
-                example_solution="",
-                test_cases=[]
-            ),
-            Challenge(
-                id="debug_2",
-                type=ChallengeType.CODE_DEBUG,
-                title="Fix Memory Leak",
-                description="Identify and fix a memory leak in a JavaScript application",
-                scenario="You are a performance optimization specialist debugging a web application.",
-                requirements=[
-                    "Identify the source of memory leak",
-                    "Explain the root cause",
-                    "Provide optimized solution",
-                    "Suggest prevention strategies"
-                ],
-                constraints=[
-                    "Must maintain application functionality",
-                    "Should improve performance significantly"
-                ],
-                evaluation_criteria={
-                    "accuracy": 0.35,
-                    "technical_depth": 0.35,
-                    "practicality": 0.3
-                },
-                difficulty="advanced",
-                estimated_time=30,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # Legal Summary Challenges
-        challenges.extend([
-            Challenge(
-                id="legal_1",
-                type=ChallengeType.LEGAL_SUMMARY,
-                title="Summarize Terms of Service",
-                description="Create a clear summary of a Terms of Service document",
-                scenario="You are a legal analyst making complex legal documents accessible to non-lawyers.",
-                requirements=[
-                    "Extract key obligations and rights",
-                    "Identify potential risks for users",
-                    "Simplify legal jargon",
-                    "Maintain legal accuracy"
-                ],
-                constraints=[
-                    "Must not provide legal advice",
-                    "Should be accessible to non-lawyers"
-                ],
-                evaluation_criteria={
-                    "accuracy": 0.4,
-                    "clarity": 0.3,
-                    "completeness": 0.3
-                },
-                difficulty="intermediate",
-                estimated_time=20,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # SQL Optimization Challenges
-        challenges.extend([
-            Challenge(
-                id="sql_1",
-                type=ChallengeType.SQL_OPTIMIZATION,
-                title="Optimize Slow Query",
-                description="Optimize a slow-running SQL query",
-                scenario="You are a database administrator improving application performance.",
-                requirements=[
-                    "Identify performance bottlenecks",
-                    "Suggest index improvements",
-                    "Provide optimized query",
-                    "Explain performance gains"
-                ],
-                constraints=[
-                    "Must return same results",
-                    "Should be compatible with standard SQL"
-                ],
-                evaluation_criteria={
-                    "performance": 0.4,
-                    "accuracy": 0.3,
-                    "explanation": 0.3
-                },
-                difficulty="advanced",
-                estimated_time=25,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # Marketing Copy Challenges
-        challenges.extend([
-            Challenge(
-                id="marketing_1",
-                type=ChallengeType.MARKETING_COPY,
-                title="Create Product Launch Email",
-                description="Write a compelling email for a new product launch",
-                scenario="You are a marketing copywriter launching a new productivity app.",
-                requirements=[
-                    "Grab attention in subject line",
-                    "Clearly communicate value proposition",
-                    "Include clear call-to-action",
-                    "Maintain brand voice"
-                ],
-                constraints=[
-                    "Under 200 words",
-                    "Must be mobile-friendly"
-                ],
-                evaluation_criteria={
-                    "persuasiveness": 0.3,
-                    "clarity": 0.3,
-                    "creativity": 0.2,
-                    "brand_alignment": 0.2
-                },
-                difficulty="intermediate",
-                estimated_time=15,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # Data Analysis Challenges
-        challenges.extend([
-            Challenge(
-                id="data_1",
-                type=ChallengeType.DATA_ANALYSIS,
-                title="Analyze Sales Data",
-                description="Analyze quarterly sales data and provide insights",
-                scenario="You are a business analyst presenting findings to the executive team.",
-                requirements=[
-                    "Identify key trends",
-                    "Highlight outliers and anomalies",
-                    "Provide actionable recommendations",
-                    "Create visual summary suggestions"
-                ],
-                constraints=[
-                    "Focus on business impact",
-                    "Must be data-driven"
-                ],
-                evaluation_criteria={
-                    "insightfulness": 0.4,
-                    "accuracy": 0.3,
-                    "actionability": 0.3
-                },
-                difficulty="intermediate",
-                estimated_time=20,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # Technical Writing Challenges
-        challenges.extend([
-            Challenge(
-                id="tech_1",
-                type=ChallengeType.TECHNICAL_WRITING,
-                title="Write API Documentation",
-                description="Create clear API documentation for a new endpoint",
-                scenario="You are a technical writer creating documentation for developers.",
-                requirements=[
-                    "Explain endpoint purpose",
-                    "Document all parameters",
-                    "Provide code examples",
-                    "Include error handling"
-                ],
-                constraints=[
-                    "Follow REST conventions",
-                    "Must be beginner-friendly"
-                ],
-                evaluation_criteria={
-                    "clarity": 0.4,
-                    "completeness": 0.3,
-                    "practicality": 0.3
-                },
-                difficulty="intermediate",
-                estimated_time=25,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # Business Strategy Challenges
-        challenges.extend([
-            Challenge(
-                id="business_1",
-                type=ChallengeType.BUSINESS_STRATEGY,
-                title="Market Entry Strategy",
-                description="Develop a market entry strategy for a new product",
-                scenario="You are a strategy consultant advising on international expansion.",
-                requirements=[
-                    "Analyze market opportunities",
-                    "Identify key risks",
-                    "Propose entry strategy",
-                    "Define success metrics"
-                ],
-                constraints=[
-                    "Must be realistic",
-                    "Should consider budget constraints"
-                ],
-                evaluation_criteria={
-                    "strategic_thinking": 0.4,
-                    "feasibility": 0.3,
-                    "completeness": 0.3
-                },
-                difficulty="advanced",
-                estimated_time=30,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
-        
-        # Research Analysis Challenges
-        challenges.extend([
-            Challenge(
-                id="research_1",
-                type=ChallengeType.RESEARCH_ANALYSIS,
-                title="Summarize Research Paper",
-                description="Create an executive summary of a technical research paper",
-                scenario="You are a research analyst summarizing findings for non-technical stakeholders.",
-                requirements=[
-                    "Extract key findings",
-                    "Explain methodology simply",
-                    "Identify limitations",
-                    "Suggest practical applications"
-                ],
-                constraints=[
-                    "Must maintain scientific accuracy",
-                    "Should be accessible to non-experts"
-                ],
-                evaluation_criteria={
-                    "accuracy": 0.4,
-                    "clarity": 0.3,
-                    "insightfulness": 0.3
-                },
-                difficulty="advanced",
-                estimated_time=35,
-                example_solution="",
-                test_cases=[]
-            )
-        ])
+        try:
+            from models.ai_models_llama import LlamaAIModelManager
+            ai_manager = LlamaAIModelManager()
+            
+            # Initialize challenges list before AI generation
+            self.challenges = []
+            
+            # Generate challenges for each difficulty level and each domain
+            for difficulty in ["Easy", "Medium", "Hard"]:
+                for domain in Domain:
+                    generated_challenges = self._generate_challenges_with_ai(difficulty, domain, ai_manager)
+                    challenges.extend(generated_challenges)
+                
+            # If AI generation failed, return empty list (no hardcoding)
+            if not challenges:
+                print("AI generation failed - no challenges generated")
+                return []
+                
+        except Exception as e:
+            print(f"Error generating challenges with AI: {e}")
+            # No fallback - return empty list if AI generation fails
+            return []
         
         return challenges
+    
+    def _generate_challenges_with_ai(self, difficulty: str, domain: Domain, ai_manager) -> List[Challenge]:
+        """Generate challenges using AI models in parallel for specific difficulty level and domain"""
+        challenges = []
+        
+        # Define challenge types based on difficulty
+        challenge_types = {
+            "Easy": [ChallengeType.PROMPT_OPTIMIZATION, ChallengeType.ROLE_ENGINEERING, ChallengeType.OUTPUT_FORMATTING],
+            "Medium": [ChallengeType.FEW_SHOT_LEARNING, ChallengeType.CHAIN_OF_THOUGHT, ChallengeType.CONTEXT_MANAGEMENT],
+            "Hard": [ChallengeType.SAFETY_ALIGNMENT, ChallengeType.MULTI_TURN_CONVERSATION, ChallengeType.ADVANCED_REASONING]
+        }
+        
+        # Use parallel execution for multiple AI models
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            futures = []
+            for challenge_type in challenge_types.get(difficulty, []):
+                future = executor.submit(
+                    self._generate_single_challenge, 
+                    difficulty, 
+                    domain, 
+                    challenge_type, 
+                    ai_manager
+                )
+                futures.append(future)
+            
+            # Collect results as they complete
+            for future in futures:
+                try:
+                    challenge = future.result()
+                    if challenge:
+                        challenges.append(challenge)
+                except Exception as e:
+                    print(f"Error in parallel challenge generation: {e}")
+                    continue
+        
+        return challenges
+    
+    def _generate_single_challenge(self, difficulty: str, domain: Domain, challenge_type: ChallengeType, ai_manager) -> Optional[Challenge]:
+        """Generate a single challenge using AI"""
+        import asyncio
+        
+        # Create generation prompt with domain context
+        generation_prompt = f"""Generate a prompt engineering challenge for the {domain.value} domain.
+Difficulty level: {difficulty}
+Challenge type: {challenge_type.value}
+
+Generate a challenge that tests prompt engineering skills. Provide:
+1. A clear title
+2. A brief description
+3. A starter prompt (the basic prompt the user needs to improve)
+4. 2-3 specific requirements
+5. 2-3 constraints
+6. An example input/output pair
+7. 3-5 relevant tags
+8. Estimated completion time in minutes
+9. Acceptance rate (percentage between 20-90%)
+
+Format the response as JSON with these exact keys:
+title, description, starter_prompt, requirements, constraints, example_input, example_output, tags, estimated_time, acceptance_rate
+"""
+        
+        try:
+            # Use synchronous call for challenge generation with domain context
+            challenge_data = self._call_ai_for_challenge(generation_prompt, domain)
+            
+            if challenge_data:
+                challenge_id = f"pe_{domain.value[:3]}_{difficulty[0].lower()}_{challenge_type.value[:3]}_{len(self.challenges) + 1}"
+                
+                return Challenge(
+                    id=challenge_id,
+                    type=challenge_type,
+                    domain=domain,
+                    title=challenge_data.get("title", "Untitled Challenge"),
+                    description=challenge_data.get("description", ""),
+                    difficulty=difficulty,
+                    tags=challenge_data.get("tags", []),
+                    examples=[{
+                        "input": challenge_data.get("example_input", ""),
+                        "output": challenge_data.get("example_output", "")
+                    }],
+                    constraints=challenge_data.get("constraints", []),
+                    requirements=challenge_data.get("requirements", []),
+                    evaluation_criteria=self._get_evaluation_criteria(difficulty),
+                    estimated_time=challenge_data.get("estimated_time", 15),
+                    acceptance_rate=challenge_data.get("acceptance_rate", 0.5) / 100.0,
+                    starter_prompt=challenge_data.get("starter_prompt", ""),
+                    expected_output_format="Optimized prompt"
+                )
+        except Exception as e:
+            print(f"Error in single challenge generation: {e}")
+            return None
+    
+    def _call_ai_for_challenge(self, prompt: str, domain: Domain) -> Optional[Dict]:
+        """Call AI model to generate challenge data"""
+        try:
+            # Generate challenge components using AI with domain context
+            challenge_data = self._generate_challenge_components(prompt, domain)
+            
+            if challenge_data:
+                return challenge_data
+            else:
+                return None
+                
+        except Exception as e:
+            print(f"Error in AI challenge generation: {e}")
+            return None
+    
+    def _generate_challenge_components(self, prompt: str, domain: Domain) -> Optional[Dict]:
+        """Generate challenge components using AI for specific domain with collaborative model execution"""
+        try:
+            from models.llama_models import LlamaModelManager
+            from config import Config
+            
+            llama_manager = LlamaModelManager()
+            
+            # Generate domain-specific challenge content using AI
+            domain_contexts = {
+                Domain.CODING: "software development, algorithms, debugging, code optimization",
+                Domain.BUSINESS: "business strategy, management, operations, decision making",
+                Domain.FINANCE: "financial analysis, investment, risk management, budgeting",
+                Domain.MARKETING: "digital marketing, content creation, campaign strategy, SEO",
+                Domain.HEALTHCARE: "medical diagnosis, patient care, healthcare management",
+                Domain.EDUCATION: "teaching, learning, curriculum design, educational technology",
+                Domain.LEGAL: "legal analysis, contract review, compliance, case law",
+                Domain.SCIENCE: "research methodology, data analysis, experimental design",
+                Domain.ENGINEERING: "system design, technical architecture, problem solving",
+                Domain.DATA_SCIENCE: "data analysis, machine learning, statistical modeling"
+            }
+            
+            context = domain_contexts.get(domain, "general problem solving")
+            
+            # Use AI to generate domain-specific challenge
+            ai_prompt = f"""Create a prompt engineering challenge for {context}.
+The challenge should be practical and realistic for professionals in this field.
+Return ONLY a JSON object with these keys:
+- title: A catchy, professional title
+- description: A brief description of the challenge
+- starter_prompt: A basic prompt that needs improvement
+- requirements: 3 specific requirements as a list
+- constraints: 3 specific constraints as a list  
+- example_input: A realistic example input
+- example_output: The expected improved output
+- tags: 3-5 relevant tags
+- estimated_time: Time in minutes (10-45)
+- acceptance_rate: A percentage between 20-90"""
+            
+            # Use collaborative model execution if available
+            if CollaborativeModelExecutor:
+                from models.ai_models_llama import LlamaAIModelManager
+                ai_model_manager = LlamaAIModelManager()
+                
+                executor = CollaborativeModelExecutor(ai_model_manager)
+                
+                # Run collaborative generation asynchronously
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                
+                try:
+                    result = loop.run_until_complete(
+                        executor.execute_collaborative(ai_prompt, None, "generation")
+                    )
+                    
+                    # Use the consensus response
+                    response = result.get("aggregated_result", {}).get("consensus_response", "")
+                    models_used = result.get("models_used", [])
+                    consensus_score = result.get("consensus_score", 0)
+                    
+                    print(f"Collaborative generation used {len(models_used)} models, consensus: {consensus_score:.2f}")
+                    
+                finally:
+                    loop.close()
+            else:
+                # Fallback to single model
+                response = llama_manager.generate_response(ai_prompt, Config.MODELS["llama_ollama"])
+            
+            # Parse the JSON response
+            import json
+            import re
+            
+            # Try to extract JSON from response
+            json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+            if json_match:
+                try:
+                    challenge_data = json.loads(json_match.group())
+                    # Add domain-specific tags
+                    challenge_data["tags"] = challenge_data.get("tags", []) + [domain.value]
+                    return challenge_data
+                except json.JSONDecodeError:
+                    pass
+            
+            # If JSON parsing fails, return structured fallback with domain context
+            return {
+                "title": f"{domain.value.title()} Prompt Engineering Challenge",
+                "description": f"A practical prompt engineering challenge for {context}",
+                "starter_prompt": f"Write a prompt to solve a {domain.value} problem",
+                "requirements": [
+                    f"Include relevant {domain.value} terminology",
+                    "Provide specific context",
+                    "Use professional tone"
+                ],
+                "constraints": [
+                    "Keep under 300 characters",
+                    "Be specific and actionable",
+                    "Include measurable outcomes"
+                ],
+                "example_input": f"Example {domain.value} scenario requiring prompt optimization",
+                "example_output": f"Optimized prompt for {domain.value} context",
+                "tags": [domain.value, "prompt-engineering", "practical"],
+                "estimated_time": 20,
+                "acceptance_rate": 65
+            }
+            
+        except Exception as e:
+            print(f"Error calling AI for challenge: {e}")
+            return None
+    
+    def _get_evaluation_criteria(self, difficulty: str) -> Dict[str, float]:
+        """Get evaluation criteria based on difficulty"""
+        criteria_map = {
+            "Easy": {"clarity": 0.4, "specificity": 0.3, "completeness": 0.3},
+            "Medium": {"creativity": 0.3, "effectiveness": 0.4, "efficiency": 0.3},
+            "Hard": {"innovation": 0.3, "complexity_handling": 0.4, "scalability": 0.3}
+        }
+        return criteria_map.get(difficulty, {"clarity": 0.33, "effectiveness": 0.33, "completeness": 0.34})
+    
+    def _get_fallback_challenges(self) -> List[Challenge]:
+        """Fallback hardcoded challenges if AI generation fails"""
+        return [
+            Challenge(
+                id="fallback_1",
+                type=ChallengeType.PROMPT_OPTIMIZATION,
+                title="Basic Prompt Optimization",
+                difficulty="Easy",
+                tags=["optimization", "clarity"],
+                description="Improve a basic prompt to get better results from an AI model",
+                examples=[{"input": "Write code to sort a list", "output": "Write a Python function that sorts a list of integers in ascending order using bubble sort algorithm"}],
+                constraints=["Keep the prompt under 100 characters", "Maintain the original intent"],
+                requirements=["Make the prompt more specific", "Add context about the programming language", "Include algorithm specification"],
+                evaluation_criteria={"specificity": 0.4, "clarity": 0.3, "context": 0.3},
+                estimated_time=10,
+                acceptance_rate=0.85,
+                starter_prompt="Write code to sort a list",
+                expected_output_format="Improved prompt string"
+            ),
+            Challenge(
+                id="fallback_2",
+                type=ChallengeType.ROLE_ENGINEERING,
+                title="Simple Role Assignment",
+                difficulty="Easy",
+                tags=["role", "persona"],
+                description="Add a role/persona to a basic prompt to improve output quality",
+                examples=[{"input": "Explain quantum computing", "output": "You are a physics professor. Explain quantum computing to a high school student in simple terms."}],
+                constraints=["Use a single role", "Keep under 150 characters"],
+                requirements=["Assign an appropriate role", "Specify target audience", "Maintain original topic"],
+                evaluation_criteria={"role_relevance": 0.5, "audience_clarity": 0.3, "intent_preservation": 0.2},
+                estimated_time=8,
+                acceptance_rate=0.90,
+                starter_prompt="Explain quantum computing",
+                expected_output_format="Enhanced prompt with role"
+            ),
+            Challenge(
+                id="fallback_3",
+                type=ChallengeType.FEW_SHOT_LEARNING,
+                title="Few-Shot Learning Implementation",
+                difficulty="Medium",
+                tags=["few-shot", "examples"],
+                description="Implement few-shot learning by providing examples in the prompt",
+                examples=[{"input": "Classify sentiment", "output": "Classify sentiment as positive/negative. Examples: 'I love this!' -> positive, 'This is terrible' -> negative. Now classify: 'Great service!'"}],
+                constraints=["Include 3-5 examples", "Examples must be relevant", "Keep prompt under 300 characters"],
+                requirements=["Provide relevant examples", "Include input-output pairs", "Clear task instruction", "Test case to classify"],
+                evaluation_criteria={"example_quality": 0.4, "relevance": 0.3, "instruction_clarity": 0.3},
+                estimated_time=20,
+                acceptance_rate=0.65,
+                starter_prompt="Classify sentiment",
+                expected_output_format="Prompt with few-shot examples"
+            )
+        ]
     
     def _filter_by_difficulty(self, challenges: List[Challenge], difficulty: str) -> List[Challenge]:
         """Filter challenges by difficulty level"""
@@ -495,13 +564,13 @@ class RealWorldChallenges:
     def get_challenge_categories(self) -> Dict[str, List[str]]:
         """Get all challenge categories and their types"""
         return {
-            "Technical": [t.value for t in ChallengeType if "code" in t.value or "sql" in t.value or "technical" in t.value],
-            "Business": [t.value for t in ChallengeType if "legal" in t.value or "marketing" in t.value or "business" in t.value],
-            "Analytical": [t.value for t in ChallengeType if "data" in t.value or "research" in t.value],
-            "Creative": [t.value for t in ChallengeType if "marketing" in t.value or "technical" in t.value and "writing" in t.value]
+            "Foundational": [t.value for t in ChallengeType if "optimization" in t.value or "role" in t.value],
+            "Advanced Techniques": [t.value for t in ChallengeType if "few_shot" in t.value or "chain_of_thought" in t.value or "context" in t.value],
+            "Specialized": [t.value for t in ChallengeType if "safety" in t.value or "multi_turn" in t.value or "tool" in t.value],
+            "Expert Level": [t.value for t in ChallengeType if "advanced" in t.value or "formatting" in t.value]
         }
     
-    def create_learning_path(self, challenge_type: str, current_level: str = "beginner") -> List[Challenge]:
+    def create_learning_path(self, challenge_type: str, current_level: str = "Easy") -> List[Challenge]:
         """Create a progressive learning path for a challenge type"""
         path = []
         
@@ -509,7 +578,7 @@ class RealWorldChallenges:
         challenges = self.get_challenge_by_type(challenge_type)
         
         # Order by difficulty
-        difficulty_order = ["beginner", "intermediate", "advanced", "expert"]
+        difficulty_order = ["Easy", "Medium", "Hard"]
         for difficulty in difficulty_order:
             if difficulty >= current_level:
                 diff_challenges = [c for c in challenges if c.difficulty == difficulty]

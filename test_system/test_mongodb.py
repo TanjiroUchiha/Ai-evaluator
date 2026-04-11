@@ -8,6 +8,9 @@ import asyncio
 import os
 import sys
 from dotenv import load_dotenv
+
+# Add parent directory to path for imports
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.mongodb_connection import db_connection
 from database.mongodb_models import (
     UserModel, BattleModel, SubmissionModel, ChallengeModel,

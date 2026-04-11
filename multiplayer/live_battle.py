@@ -250,10 +250,6 @@ class LiveBattleSystem:
         
         battle = self.active_battles[battle_id]
         
-        if battle.state != BattleState.VOTING:
-            return False
-        
-        # Find participant to vote for
         participant = next((p for p in battle.participants if p.id == participant_id), None)
         if not participant:
             return False
@@ -270,10 +266,125 @@ class LiveBattleSystem:
             "battle_id": battle_id,
             "voter_id": voter_id,
             "participant_id": participant_id,
-            "total_votes": participant.votes
+            "is_audience": is_audience
         })
         
         return True
+    
+    def send_chat_message(self, battle_id: str, user_id: str, username: str, message: str) -> bool:
+        """Send a Twitch-style chat message during battle"""
+        if battle_id not in self.active_battles:
+            return False
+        
+        battle = self.active_battles[battle_id]
+        
+        # Add message to battle chat
+        if not hasattr(battle, 'chat_messages'):
+            battle.chat_messages = []
+        
+        chat_message = {
+            "user_id": user_id,
+            "username": username,
+            "message": message,
+            "timestamp": datetime.now().isoformat(),
+            "is_audience": any(a.id == user_id for a in battle.audience)
+        }
+        
+        battle.chat_messages.append(chat_message)
+        
+        # Limit chat history
+        if len(battle.chat_messages) > 100:
+            battle.chat_messages = battle.chat_messages[-100:]
+        
+        return True
+    
+    def get_chat_messages(self, battle_id: str, limit: int = 20) -> List[Dict]:
+        """Get recent chat messages for a battle"""
+        if battle_id not in self.active_battles:
+            return []
+        
+        battle = self.active_battles[battle_id]
+        
+        if not hasattr(battle, 'chat_messages'):
+            return []
+        
+        return battle.chat_messages[-limit:]
+    
+    def get_real_time_leaderboard(self) -> Dict[str, Any]:
+        """Get real-time leaderboard with audience reputation and battle stats"""
+        leaderboard = {
+            "top_audience": [],
+            "top_participants": [],
+            "active_battles": len(self.active_battles),
+            "total_audience": 0
+        }
+        
+        # Collect all audience members from active battles
+        all_audience = []
+        for battle in self.active_battles.values():
+            all_audience.extend(battle.audience)
+            leaderboard["total_audience"] += len(battle.audience)
+        
+        # Sort by reputation
+        leaderboard["top_audience"] = sorted(
+            all_audience,
+            key=lambda a: a.reputation,
+            reverse=True
+        )[:10]
+        
+        # Collect all participants from active battles
+        all_participants = []
+        for battle in self.active_battles.values():
+            all_participants.extend(battle.participants)
+        
+        # Sort by score
+        leaderboard["top_participants"] = sorted(
+            all_participants,
+            key=lambda p: p.score,
+            reverse=True
+        )[:10]
+        
+        # Add historical data
+        if hasattr(self, 'battle_history'):
+            leaderboard["total_battles_completed"] = len(self.battle_history)
+        else:
+            leaderboard["total_battles_completed"] = 0
+        
+        return leaderboard
+    
+    def get_audience_stats(self, battle_id: str) -> Dict[str, Any]:
+        """Get detailed audience statistics for a battle"""
+        if battle_id not in self.active_battles:
+            return {}
+        
+        battle = self.active_battles[battle_id]
+        
+        stats = {
+            "total_audience": len(battle.audience),
+            "active_voters": 0,
+            "prediction_accuracy": 0.0,
+            "average_reputation": 0.0,
+            "top_predictors": []
+        }
+        
+        if not battle.audience:
+            return stats
+        
+        # Calculate statistics
+        active_voters = [a for a in battle.audience if battle_id in a.votes]
+        stats["active_voters"] = len(active_voters)
+        
+        total_reputation = sum(a.reputation for a in battle.audience)
+        stats["average_reputation"] = total_reputation / len(battle.audience)
+        
+        # Top predictors by reputation
+        stats["top_predictors"] = sorted(
+            battle.audience,
+            key=lambda a: a.reputation,
+            reverse=True
+        )[:5]
+        
+        return stats
     
     def get_battle_status(self, battle_id: str) -> Optional[Dict[str, Any]]:
         """Get current battle status"""

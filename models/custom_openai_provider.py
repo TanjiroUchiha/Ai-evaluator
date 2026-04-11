@@ -67,7 +67,7 @@ class CustomOpenAIProvider:
                     f"{self.base_url}/chat/completions",
                     headers=headers,
                     json=payload,
-                    timeout=30
+                    timeout=50
                 ) as response:
                     
                     if response.status == 200:
